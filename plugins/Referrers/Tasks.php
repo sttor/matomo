@@ -24,6 +24,7 @@ class Tasks extends \Piwik\Plugin\Tasks
         ) {
             $this->weekly('updateSearchEngines');
             $this->weekly('updateSocials');
+            $this->weekly('updateAIs');
         }
     }
 
@@ -57,5 +58,21 @@ class Tasks extends \Piwik\Plugin\Tasks
             return;
         }
         Option::set(Social::OPTION_STORAGE_NAME, base64_encode(serialize($socials)));
+    }
+
+    /**
+     * Update the AI definitions
+     *
+     * @see https://github.com/matomo-org/searchengine-and-social-list
+     */
+    public function updateAIs()
+    {
+        $url = 'https://raw.githubusercontent.com/matomo-org/searchengine-and-social-list/ai/AI.yml';
+        $list = Http::sendHttpRequest($url, 30);
+        $socials = AI::getInstance()->loadYmlData($list);
+        if (count($socials) < 50) {
+            return;
+        }
+        Option::set(AI::OPTION_STORAGE_NAME, base64_encode(serialize($socials)));
     }
 }

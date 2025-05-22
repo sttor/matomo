@@ -13,6 +13,7 @@ use Piwik\Common;
 use Piwik\Exception\UnexpectedWebsiteFoundException;
 use Piwik\Piwik;
 use Piwik\Plugin\Dimension\VisitDimension;
+use Piwik\Plugins\Referrers\AI as AIDetection;
 use Piwik\Plugins\Referrers\SearchEngine as SearchEngineDetection;
 use Piwik\Plugins\Referrers\Social as SocialNetworkDetection;
 use Piwik\Plugins\SitesManager\SiteUrls;
@@ -44,23 +45,27 @@ abstract class Base extends VisitDimension
     /**
      * Returns an array containing the following information:
      * - referer_type
-     *        - direct            -- absence of referrer URL OR referrer URL has the same host
-     *        - site                -- based on the referrer URL
-     *        - search_engine        -- based on the referrer URL
-     *        - campaign            -- based on campaign URL parameter
+     *        - direct             -- absence of referrer URL OR referrer URL has the same host
+     *        - site               -- based on the referrer URL
+     *        - search_engine      -- based on the referrer URL
+     *        - social_network     -- based on the referrer URL
+     *        - campaign           -- based on campaign URL parameter
+     *        - ai                 -- based on referrer URL
      *
      * - referer_name
      *         - ()
-     *         - piwik.net            -- site host name
-     *         - google.fr            -- search engine host name
-     *         - adwords-search    -- campaign name
+     *         - piwik.net           -- site host name
+     *         - Google              -- search engine name
+     *         - Facebook            -- social network name
+     *         - adwords-search      -- campaign name
+     *         - ChatGPT             -- AI name
      *
      * - referer_keyword
      *         - ()
      *         - ()
      *         - my keyword
-     *         - my paid keyword
      *         - ()
+     *         - my paid keyword
      *         - ()
      *
      * - referer_url : the same for all the referrer types
@@ -120,7 +125,10 @@ abstract class Base extends VisitDimension
             $this->referrerHost = $this->referrerUrlParse['host'];
         }
 
-        $referrerDetected = $this->detectReferrerCampaign($request, $visitor);
+        // Try to detect AI first, as campaign parameters should be ignored in that case
+        $referrerDetected = $this->detectReferrerAI($request);
+
+        $referrerDetected = $referrerDetected || $this->detectReferrerCampaign($request, $visitor);
 
         if (!$referrerDetected) {
             if (
@@ -367,6 +375,61 @@ abstract class Base extends VisitDimension
 
         $this->typeReferrerAnalyzed = Common::REFERRER_TYPE_SOCIAL_NETWORK;
         $this->nameReferrerAnalyzed = $socialNetworkName;
+        $this->keywordReferrerAnalyzed = '';
+        return true;
+    }
+
+    /**
+     * AI detection
+     * @return bool
+     */
+    protected function detectReferrerAI(Request $request)
+    {
+        $cache = \Piwik\Cache::getTransientCache();
+        $cacheKey = 'cachedReferrerAIs';
+
+        $cachedReferrerAIs = [];
+        if ($cache->contains($cacheKey)) {
+            $cachedReferrerAIs = $cache->fetch($cacheKey);
+        }
+
+        // Some AI like ChatGPT are sending their hostname as `utm_source`
+        $utmSource = $request->getParam('utm_source');
+
+        $AIName = false;
+        if (isset($cachedReferrerAIs[$this->referrerUrl])) {
+            $AIName = $cachedReferrerAIs[$this->referrerUrl];
+        } else {
+            if (AIDetection::getInstance()->isAIUrl($this->referrerUrl)) {
+                $AIName = AIDetection::getInstance()->getAIFromDomain($this->referrerUrl);
+            } elseif (AIDetection::getInstance()->isAIUrl($utmSource)) {
+                $AIName = AIDetection::getInstance()->getAIFromDomain($utmSource);
+            }
+
+            /**
+             * Triggered when detecting the AI of a referrer URL.
+             *
+             * Plugins can use this event to provide custom AI detection logic.
+             *
+             * @param string|false &$AIName Name of the AI, or false if none detected
+             *
+             *                                        This parameter is initialized to the results
+             *                                        of Matomo's default AI detection
+             *                                        logic.
+             * @param string referrerUrl The referrer URL from the tracking request.
+             */
+            Piwik::postEvent('Tracker.detectReferrerAI', [&$AIName, $this->referrerUrl]);
+
+            $cachedReferrerAIs[$this->referrerUrl] = $AIName;
+            $cache->save($cacheKey, $cachedReferrerAIs);
+        }
+
+        if ($AIName === false) {
+            return false;
+        }
+
+        $this->typeReferrerAnalyzed = Common::REFERRER_TYPE_AI;
+        $this->nameReferrerAnalyzed = $AIName;
         $this->keywordReferrerAnalyzed = '';
         return true;
     }
