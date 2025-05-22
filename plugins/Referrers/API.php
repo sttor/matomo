@@ -138,6 +138,9 @@ class API extends \Piwik\Plugin\API
                 case Common::REFERRER_TYPE_SOCIAL_NETWORK:
                     $result = $this->getSocials($idSite, $period, $date, $segment);
                     break;
+                case Common::REFERRER_TYPE_AI:
+                    $result = $this->getAIs($idSite, $period, $date, $segment);
+                    break;
                 case Common::REFERRER_TYPE_WEBSITE:
                     $result = $this->getWebsites($idSite, $period, $date, $segment);
                     break;
@@ -172,6 +175,7 @@ class API extends \Piwik\Plugin\API
                 Common::REFERRER_TYPE_CAMPAIGN       => 'campaign',
                 Common::REFERRER_TYPE_SEARCH_ENGINE  => 'search',
                 Common::REFERRER_TYPE_SOCIAL_NETWORK => 'social',
+                Common::REFERRER_TYPE_AI => 'ai',
                 Common::REFERRER_TYPE_WEBSITE        => 'website',
             )
         ));
@@ -467,12 +471,66 @@ class API extends \Piwik\Plugin\API
         return $dataTable;
     }
 
+
+    /**
+     * Returns report comparing the number of visits (and other info) for AI referrers.
+     * This is a view of the getWebsites report.
+     *
+     * @param string $idSite
+     * @param string $period
+     * @param string $date
+     * @param string|bool $segment
+     * @param bool $expanded
+     * @param bool $flat
+     * @return DataTable
+     */
+    public function getAIs($idSite, string $period, string $date, ?string $segment = null, bool $expanded = false, bool $flat = false)
+    {
+        Piwik::checkUserHasViewAccess($idSite);
+
+        $dataTable = Archive::createDataTableFromArchive(Archiver::AIS_RECORD_NAME, $idSite, $period, $date, $segment, $expanded, $flat);
+
+        $dataTable->filter(GroupDifferentSocialWritings::class);
+
+        $dataTable->filter('ColumnCallbackAddMetadata', [
+            'label', 'url', function ($name) {
+                return Social::getInstance()->getMainUrlFromName($name);
+            },
+        ]);
+
+        $dataTable = $this->completeAITablesWithOldReports($dataTable, $idSite, $period, $date, $segment, $expanded, $flat);
+
+        $dataTable->filter('MetadataCallbackAddMetadata', [
+            'url',
+            'logo',
+            function ($url) {
+                return Social::getInstance()->getLogoFromUrl($url);
+            },
+        ]);
+
+        $dataTable->filter('AddSegmentByLabel', ['referrerName']);
+        $dataTable->queueFilter('PrependSegment', ['referrerType==ai;']);
+
+        return $dataTable;
+    }
+
     private function completeSocialTablesWithOldReports($dataTable, $idSite, $period, $date, $segment, $expanded, $flat)
     {
         return $this->combineDataTables($dataTable, function () use ($idSite, $period, $date, $segment, $expanded, $flat) {
             $dataTableFiltered = Archive::createDataTableFromArchive(Archiver::WEBSITES_RECORD_NAME, $idSite, $period, $date, $segment, $expanded, false);
 
             $this->filterWebsitesForSocials($dataTableFiltered, $idSite, $period, $date, $segment, $expanded, $flat);
+
+            return $dataTableFiltered;
+        });
+    }
+
+    private function completeAITablesWithOldReports($dataTable, $idSite, $period, $date, $segment, $expanded, $flat)
+    {
+        return $this->combineDataTables($dataTable, function () use ($idSite, $period, $date, $segment, $expanded, $flat) {
+            $dataTableFiltered = Archive::createDataTableFromArchive(Archiver::WEBSITES_RECORD_NAME, $idSite, $period, $date, $segment, $expanded, false);
+
+            $this->filterWebsitesForAIs($dataTableFiltered, $idSite, $period, $date, $segment, $expanded, $flat);
 
             return $dataTableFiltered;
         });
@@ -538,6 +596,35 @@ class API extends \Piwik\Plugin\API
     }
 
     /**
+     * @param DataTable $dataTable
+     */
+    protected function filterWebsitesForAIs($dataTable, $idSite, $period, $date, $segment, $expanded, $flat)
+    {
+        $dataTable->filter('ColumnCallbackDeleteRow', [
+            'label', function ($url) {
+                return !AI::getInstance()->isAIUrl($url);
+            },
+        ]);
+        $dataTable->filter('ColumnCallbackAddMetadata', [
+            'label', 'url', function ($url) {
+                return AI::getInstance()->getMainUrl($url);
+            },
+        ]);
+        $dataTable->filter('GroupBy', [
+            'label', function ($url) {
+                return AI::getInstance()->getAIFromDomain($url);
+            },
+        ]);
+
+        $this->setSocialIdSubtables($dataTable);
+        $this->removeSubtableMetadata($dataTable);
+
+        if ($flat) {
+            $this->buildExpandedTableForFlattenGetAIs($idSite, $period, $date, $segment, $expanded, $dataTable);
+        }
+    }
+
+    /**
      * Returns report containing individual referrer URLs for a specific social networking
      * site.
      *
@@ -582,6 +669,55 @@ class API extends \Piwik\Plugin\API
 
         $dataTable->filter('AddSegmentByLabel', array('referrerUrl'));
         $dataTable->filter('Piwik\Plugins\Referrers\DataTable\Filter\UrlsForSocial', array(true));
+        $dataTable->queueFilter('ReplaceColumnNames');
+        return $dataTable;
+    }
+
+    /**
+     * Returns report containing individual referrer URLs for a specific AI site.
+     *
+     * @param string $idSite
+     * @param string $period
+     * @param string $date
+     * @param bool|string $segment
+     * @param bool|int $idSubtable This ID does not reference a real DataTable record. Instead, it
+     *                              is the array index of an item in the AI list file.
+     *                              The urls are filtered by the AI at this index.
+     *                              If false, no filtering is done and every social URL is returned.
+     * @return DataTable
+     */
+    public function getUrlsForAI($idSite, $period, $date, $segment = false, $idSubtable = false)
+    {
+        Piwik::checkUserHasViewAccess($idSite);
+
+        $dataTable = $this->getDataTable(Archiver::AIS_RECORD_NAME, $idSite, $period, $date, $segment, $expanded = true, $idSubtable);
+
+        if (!$idSubtable) {
+            $dataTable = $dataTable->mergeSubtables();
+        }
+
+        $dataTable = $this->combineDataTables($dataTable, function () use ($idSite, $period, $date, $segment, $idSubtable) {
+            $dataTableFiltered = $this->getDataTable(Archiver::WEBSITES_RECORD_NAME, $idSite, $period, $date, $segment, $expanded = true);
+
+            $AIs = array_values(AI::getInstance()->getDefinitions());
+            $social = isset($AIs[$idSubtable - 1]) ? $AIs[$idSubtable - 1] : false;
+
+            // filter out everything but social network indicated by $idSubtable
+            $dataTableFiltered->filter(
+                'ColumnCallbackDeleteRow',
+                [
+                    'label',
+                    function ($url) use ($social) {
+                        return !AI::getInstance()->isAIUrl($url, $social);
+                    },
+                ]
+            );
+
+            return $dataTableFiltered->mergeSubtables();
+        });
+
+        $dataTable->filter('AddSegmentByLabel', ['referrerUrl']);
+        $dataTable->filter('Piwik\Plugins\Referrers\DataTable\Filter\UrlsForAI', [true]);
         $dataTable->queueFilter('ReplaceColumnNames');
         return $dataTable;
     }
@@ -747,12 +883,66 @@ class API extends \Piwik\Plugin\API
         $urlsTable = null;
     }
 
+    /**
+     * @param int $idSite
+     * @param string $period
+     * @param string $date
+     * @param string|false $segment
+     * @param bool $expanded
+     * @param DataTable $dataTable
+     */
+    private function buildExpandedTableForFlattenGetAIs($idSite, $period, $date, $segment, $expanded, $dataTable)
+    {
+        $urlsTable = Archive::createDataTableFromArchive(Archiver::WEBSITES_RECORD_NAME, $idSite, $period, $date, $segment, $expanded, $flat = true);
+        $urlsTable->filter('ColumnCallbackDeleteRow', [
+            'label', function ($url) {
+                return !AI::getInstance()->isAIUrl($url);
+            },
+        ]);
+        $urlsTable = $urlsTable->mergeSubtables();
+
+        if ($dataTable instanceof DataTable\Map) {
+            $dataTables = $dataTable->getDataTables();
+            $urlsTables = $urlsTable->getDataTables();
+        } else {
+            $dataTables = [$dataTable];
+            $urlsTables = [$urlsTable];
+        }
+
+        foreach ($dataTables as $label => $dataTable) {
+            foreach ($dataTable->getRows() as $row) {
+                $row->removeSubtable();
+
+                $social = $row->getColumn('label');
+                $newTable = $urlsTables[$label]->getEmptyClone();
+
+                $rows = $urlsTables[$label]->getRows();
+                foreach ($rows as $id => $urlsTableRow) {
+                    $url = $urlsTableRow->getColumn('label');
+                    if (Social::getInstance()->isSocialUrl($url, $social)) {
+                        $newTable->addRow($urlsTableRow);
+                        $urlsTables[$label]->deleteRow($id);
+                    }
+                }
+
+                if ($newTable->getRowsCount()) {
+                    $newTable->filter('Piwik\Plugins\Referrers\DataTable\Filter\UrlsForAI', [$expanded]);
+                    $row->setSubtable($newTable);
+                }
+            }
+        }
+
+        Common::destroy($urlsTable);
+        $urlsTable = null;
+    }
+
     private function createReferrerTypeTable(DataTable\DataTableInterface $table)
     {
         if ($table instanceof DataTable) {
             $nameToColumnId = array(
                 Common::REFERRER_TYPE_SEARCH_ENGINE => 'Referrers_visitorsFromSearchEngines',
                 Common::REFERRER_TYPE_SOCIAL_NETWORK => 'Referrers_visitorsFromSocialNetworks',
+                Common::REFERRER_TYPE_AI => 'Referrers_visitorsFromAIs',
                 Common::REFERRER_TYPE_DIRECT_ENTRY => 'Referrers_visitorsFromDirectEntry',
                 Common::REFERRER_TYPE_WEBSITE => 'Referrers_visitorsFromWebsites',
                 Common::REFERRER_TYPE_CAMPAIGN => 'Referrers_visitorsFromCampaigns',

@@ -148,9 +148,11 @@ class Get extends Base
         $view->config->addSparklineMetric(['Referrers_visitorsFromWebsites', 'Referrers_visitorsFromWebsites_percent'], 20, ['rows' => Common::REFERRER_TYPE_WEBSITE . ',total']);
         $view->config->addSparklineMetric(['Referrers_visitorsFromSearchEngines', 'Referrers_visitorsFromSearchEngines_percent'], 30, ['rows' => Common::REFERRER_TYPE_SEARCH_ENGINE . ',total']);
         $view->config->addSparklineMetric(['Referrers_visitorsFromSocialNetworks', 'Referrers_visitorsFromSocialNetworks_percent'], 40, ['rows' => Common::REFERRER_TYPE_SOCIAL_NETWORK . ',total']);
+        $view->config->addSparklineMetric(['Referrers_visitorsFromAIs', 'Referrers_visitorsFromAIs_percent'], 45, ['rows' => Common::REFERRER_TYPE_AI . ',total']);
         $view->config->addSparklineMetric(['Referrers_visitorsFromCampaigns', 'Referrers_visitorsFromCampaigns_percent'], 50, ['rows' => Common::REFERRER_TYPE_CAMPAIGN . ',total']);
         $view->config->addSparklineMetric([Archiver::METRIC_DISTINCT_SEARCH_ENGINE_RECORD_NAME], 50);
         $view->config->addSparklineMetric([Archiver::METRIC_DISTINCT_SOCIAL_NETWORK_RECORD_NAME], 60);
+        $view->config->addSparklineMetric([Archiver::METRIC_DISTINCT_AI_RECORD_NAME], 65);
         $view->config->addSparklineMetric([Archiver::METRIC_DISTINCT_WEBSITE_RECORD_NAME], 70);
         $view->config->addSparklineMetric([Archiver::METRIC_DISTINCT_KEYWORD_RECORD_NAME], 80);
         $view->config->addSparklineMetric([Archiver::METRIC_DISTINCT_CAMPAIGN_RECORD_NAME], 90);
@@ -163,6 +165,7 @@ class Get extends Base
             'Referrers_visitorsFromWebsites' => Piwik::translate('Referrers_TypeWebsites'),
             'Referrers_visitorsFromSearchEngines' => Piwik::translate('Referrers_TypeSearchEngines'),
             'Referrers_visitorsFromSocialNetworks' => Piwik::translate('Referrers_TypeSocialNetworks'),
+            'Referrers_visitorsFromAIs' => Piwik::translate('Referrers_TypeAIs'),
             'Referrers_visitorsFromCampaigns' => Piwik::translate('Referrers_TypeCampaigns'),
         ];
 

@@ -126,7 +126,7 @@ abstract class Base extends VisitDimension
         }
 
         // Try to detect AI first, as campaign parameters should be ignored in that case
-        $referrerDetected = $this->detectReferrerAI($request);
+        $referrerDetected = $this->detectReferrerAI();
 
         $referrerDetected = $referrerDetected || $this->detectReferrerCampaign($request, $visitor);
 
@@ -383,7 +383,7 @@ abstract class Base extends VisitDimension
      * AI detection
      * @return bool
      */
-    protected function detectReferrerAI(Request $request)
+    protected function detectReferrerAI()
     {
         $cache = \Piwik\Cache::getTransientCache();
         $cacheKey = 'cachedReferrerAIs';
@@ -394,7 +394,7 @@ abstract class Base extends VisitDimension
         }
 
         // Some AI like ChatGPT are sending their hostname as `utm_source`
-        $utmSource = $request->getParam('utm_source');
+        $utmSource = UrlHelper::getParameterFromQueryString($this->currentUrlParse['query'] ?? '', 'utm_source');
 
         $AIName = false;
         if (isset($cachedReferrerAIs[$this->referrerUrl])) {
@@ -402,7 +402,7 @@ abstract class Base extends VisitDimension
         } else {
             if (AIDetection::getInstance()->isAIUrl($this->referrerUrl)) {
                 $AIName = AIDetection::getInstance()->getAIFromDomain($this->referrerUrl);
-            } elseif (AIDetection::getInstance()->isAIUrl($utmSource)) {
+            } elseif ($utmSource && AIDetection::getInstance()->isAIUrl($utmSource)) {
                 $AIName = AIDetection::getInstance()->getAIFromDomain($utmSource);
             }
 
@@ -730,12 +730,12 @@ abstract class Base extends VisitDimension
             $referrer = $this->getReferrerInformation($referrerUrl, $currentUrl = '', $idSite, $request, $visitor);
 
             // if the parsed referrer is interesting enough, ie. website, social network or search engine
-            if (in_array($referrer['referer_type'], [Common::REFERRER_TYPE_SEARCH_ENGINE, Common::REFERRER_TYPE_WEBSITE, Common::REFERRER_TYPE_SOCIAL_NETWORK])) {
+            if (in_array($referrer['referer_type'], [Common::REFERRER_TYPE_SEARCH_ENGINE, Common::REFERRER_TYPE_WEBSITE, Common::REFERRER_TYPE_SOCIAL_NETWORK, Common::REFERRER_TYPE_AI])) {
                 $type    = $referrer['referer_type'];
                 $name    = $referrer['referer_name'];
                 $keyword = $referrer['referer_keyword'];
 
-                Common::printDebug("Referrer URL (search engine, social network or website) is used.");
+                Common::printDebug("Referrer URL (search engine, social network, ai or website) is used.");
             } else {
                 Common::printDebug("No referrer attribution found for this user. Current user's visit referrer is used.");
             }

@@ -25,7 +25,7 @@ class AI extends Singleton
     public const OPTION_STORAGE_NAME = 'AIDefinitions';
 
     /** @var string location of definition file (relative to PIWIK_INCLUDE_PATH) */
-    public const DEFINITION_FILE = '/vendor/matomo/searchengine-and-social-list/ai.yml';
+    public const DEFINITION_FILE = '/vendor/matomo/searchengine-and-social-list/AI.yml';
 
     protected $definitionList = null;
 

@@ -102,6 +102,7 @@ class ReferrerAttributionTest extends IntegrationTestCase
         'referrerName'       => 'ChatGPT',
         'referrerKeyword'    => '',
         'referrerType'       => Common::REFERRER_TYPE_AI,
+        'attributionCookieValues' => [],
     ];
 
     public static $campaignReferrer = [
@@ -244,7 +245,7 @@ class ReferrerAttributionTest extends IntegrationTestCase
             $referrerAttributionCookieValuesAfterReturn !== null
             && !(
                 $referrerAttributionCookieValuesAfterReturn === $secondReferrer
-                && $addSecondReferrerAsSiteUrl
+                && ($addSecondReferrerAsSiteUrl || empty($secondReferrer['siteUrl']))
             )
         ) {
             // The conversion will be attributed to the last value of the attribution cookie (if the host of this referrer wasn't added to the site urls)
@@ -304,6 +305,11 @@ class ReferrerAttributionTest extends IntegrationTestCase
                                         )
                                     ) {
                                         // skip tests, adding host of direct entry or campaign has no effect
+                                        continue;
+                                    }
+
+                                    if (true === $addSecondReferrerAsSiteUrl && empty($secondReferrer['siteUrl'])) {
+                                        // skip tests, adding host, that is not provided has no effect (ChatGPT referrer with utm_source param only)
                                         continue;
                                     }
 

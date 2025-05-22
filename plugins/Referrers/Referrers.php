@@ -174,6 +174,9 @@ class Referrers extends \Piwik\Plugin
             case Common::REFERRER_TYPE_SOCIAL_NETWORK:
                 $indexTranslation = 'Referrers_ColumnSocial';
                 break;
+            case Common::REFERRER_TYPE_AI:
+                $indexTranslation = 'Referrers_ColumnAI';
+                break;
             case Common::REFERRER_TYPE_WEBSITE:
                 $indexTranslation = 'Referrers_ColumnWebsite';
                 break;

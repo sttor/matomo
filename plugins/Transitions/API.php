@@ -380,6 +380,7 @@ class API extends \Piwik\Plugin\API
 				WHEN ' . Common::REFERRER_TYPE_DIRECT_ENTRY . ' THEN \'\'
 				WHEN ' . Common::REFERRER_TYPE_SEARCH_ENGINE . ' THEN log_visit.referer_name
 				WHEN ' . Common::REFERRER_TYPE_SOCIAL_NETWORK . ' THEN log_visit.referer_name
+				WHEN ' . Common::REFERRER_TYPE_AI . ' THEN log_visit.referer_name
 				WHEN ' . Common::REFERRER_TYPE_WEBSITE . ' THEN log_visit.referer_url
 				WHEN ' . Common::REFERRER_TYPE_CAMPAIGN . ' THEN CONCAT(log_visit.referer_name, \' \', log_visit.referer_keyword)
 			END', 'referer_type');
@@ -390,6 +391,7 @@ class API extends \Piwik\Plugin\API
                                                                               Common::REFERRER_TYPE_DIRECT_ENTRY,
                                                                               Common::REFERRER_TYPE_SEARCH_ENGINE,
                                                                               Common::REFERRER_TYPE_SOCIAL_NETWORK,
+                                                                              Common::REFERRER_TYPE_AI,
                                                                               Common::REFERRER_TYPE_WEBSITE,
                                                                               Common::REFERRER_TYPE_CAMPAIGN
                                                                          ));
@@ -405,6 +407,7 @@ class API extends \Piwik\Plugin\API
             Common::REFERRER_TYPE_DIRECT_ENTRY => [],
             Common::REFERRER_TYPE_SEARCH_ENGINE => [],
             Common::REFERRER_TYPE_SOCIAL_NETWORK => [],
+            Common::REFERRER_TYPE_AI => [],
             Common::REFERRER_TYPE_WEBSITE => [],
             Common::REFERRER_TYPE_CAMPAIGN => [],
         ];
@@ -656,6 +659,8 @@ class API extends \Piwik\Plugin\API
                 return Controller::getTranslation('fromSearchEngines');
             case Common::REFERRER_TYPE_SOCIAL_NETWORK:
                 return Controller::getTranslation('fromSocialNetworks');
+            case Common::REFERRER_TYPE_AI:
+                return Controller::getTranslation('fromAIs');
             case Common::REFERRER_TYPE_WEBSITE:
                 return Controller::getTranslation('fromWebsites');
             case Common::REFERRER_TYPE_CAMPAIGN:
