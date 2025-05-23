@@ -86,22 +86,22 @@ class ReferrerAttributionTest extends IntegrationTestCase
         'attributionCookieValues' => ['_ref' => 'https://l.instagram.com/?u=https%3A%2F%2Fexample.com%2Fexample.com'],
     ];
 
-    public static $AIReferrer = [
+    public static $AIAssistantReferrer = [
         'siteUrl'                 => 'https://chatgpt.com/',
         'referrerUrl'             => 'https://chatgpt.com/',
         'referrerName'            => 'ChatGPT',
         'referrerKeyword'         => '',
-        'referrerType'            => Common::REFERRER_TYPE_AI,
+        'referrerType' => Common::REFERRER_TYPE_AI_ASSISTANT,
         'attributionCookieValues' => ['_ref' => 'https://chatgpt.com/'],
     ];
 
-    public static $AIReferrer2 = [
+    public static $AIAssistantReferrer2 = [
         'siteUrl'            => '',
         'referrerUrl'        => '',
         'campaignParameters' => 'utm_source=chatgpt.com',
         'referrerName'       => 'ChatGPT',
         'referrerKeyword'    => '',
-        'referrerType'       => Common::REFERRER_TYPE_AI,
+        'referrerType' => Common::REFERRER_TYPE_AI_ASSISTANT,
         'attributionCookieValues' => [],
     ];
 
@@ -264,7 +264,7 @@ class ReferrerAttributionTest extends IntegrationTestCase
             self::$websiteReferrer,
             self::$searchEngineReferrer,
             self::$socialNetworkReferrer,
-            self::$AIReferrer,
+            self::$AIAssistantReferrer,
             self::$campaignReferrer,
         ];
 
@@ -273,7 +273,7 @@ class ReferrerAttributionTest extends IntegrationTestCase
             self::$websiteReferrer2,
             self::$searchEngineReferrer2,
             self::$socialNetworkReferrer2,
-            self::$AIReferrer2,
+            self::$AIAssistantReferrer2,
             self::$campaignReferrer2,
         ];
 

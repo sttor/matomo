@@ -13,16 +13,16 @@ use Piwik\Piwik;
 use Piwik\Plugin\ViewDataTable;
 use Piwik\Plugins\Referrers\Columns\WebsitePage;
 
-class GetUrlsForAI extends Base
+class GetUrlsForAIAssistant extends Base
 {
     protected function init()
     {
         parent::init();
         $this->dimension     = new WebsitePage();
-        $this->name          = Piwik::translate('Referrers_AIs');
+        $this->name = Piwik::translate('Referrers_AIAssistants');
         $this->documentation = Piwik::translate('Referrers_WebsitesReportDocumentation', '<br />');
         $this->isSubtableReport = true;
-        $this->order = 12;
+        $this->order = 14;
     }
 
     public function configureView(ViewDataTable $view)

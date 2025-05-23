@@ -151,6 +151,14 @@ class Controller extends \Piwik\Plugin\Controller
         return $this->renderView($view);
     }
 
+    public function getLastDistinctAIAssistantsGraph()
+    {
+        $view = $this->getLastUnitGraph($this->pluginName, __FUNCTION__, "Referrers.getNumberOfDistinctAIAssistants");
+        $view->config->translations['Referrers_distinctAIAssistants'] = ucfirst($this->translator->translate('Referrers_DistinctAIAssistants'));
+        $view->config->columns_to_display = ['Referrers_distinctAIAssistants'];
+        return $this->renderView($view);
+    }
+
     /**
      * Returns the i18n-ized label for a referrer type.
      *

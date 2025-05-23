@@ -44,6 +44,7 @@ class API extends \Piwik\Plugin\API
         $numericArchives = $archive->getDataTableFromNumeric([
             Archiver::METRIC_DISTINCT_SEARCH_ENGINE_RECORD_NAME,
             Archiver::METRIC_DISTINCT_SOCIAL_NETWORK_RECORD_NAME,
+            Archiver::METRIC_DISTINCT_AI_ASSISTANT_RECORD_NAME,
             Archiver::METRIC_DISTINCT_KEYWORD_RECORD_NAME,
             Archiver::METRIC_DISTINCT_WEBSITE_RECORD_NAME,
             Archiver::METRIC_DISTINCT_URLS_RECORD_NAME,
@@ -59,6 +60,7 @@ class API extends \Piwik\Plugin\API
             $percentColumns = [
                 'Referrers_visitorsFromDirectEntry',
                 'Referrers_visitorsFromSearchEngines',
+                'Referrers_visitorsFromAIAssistants',
                 'Referrers_visitorsFromCampaigns',
                 'Referrers_visitorsFromSocialNetworks',
                 'Referrers_visitorsFromWebsites',
@@ -138,8 +140,8 @@ class API extends \Piwik\Plugin\API
                 case Common::REFERRER_TYPE_SOCIAL_NETWORK:
                     $result = $this->getSocials($idSite, $period, $date, $segment);
                     break;
-                case Common::REFERRER_TYPE_AI:
-                    $result = $this->getAIs($idSite, $period, $date, $segment);
+                case Common::REFERRER_TYPE_AI_ASSISTANT:
+                    $result = $this->getAIAssistants($idSite, $period, $date, $segment);
                     break;
                 case Common::REFERRER_TYPE_WEBSITE:
                     $result = $this->getWebsites($idSite, $period, $date, $segment);
@@ -175,7 +177,7 @@ class API extends \Piwik\Plugin\API
                 Common::REFERRER_TYPE_CAMPAIGN       => 'campaign',
                 Common::REFERRER_TYPE_SEARCH_ENGINE  => 'search',
                 Common::REFERRER_TYPE_SOCIAL_NETWORK => 'social',
-                Common::REFERRER_TYPE_AI => 'ai',
+                Common::REFERRER_TYPE_AI_ASSISTANT => 'ai',
                 Common::REFERRER_TYPE_WEBSITE        => 'website',
             )
         ));
@@ -479,32 +481,30 @@ class API extends \Piwik\Plugin\API
      * @param string $idSite
      * @param string $period
      * @param string $date
-     * @param string|bool $segment
+     * @param string|null $segment
      * @param bool $expanded
      * @param bool $flat
      * @return DataTable
      */
-    public function getAIs($idSite, string $period, string $date, ?string $segment = null, bool $expanded = false, bool $flat = false)
+    public function getAIAssistants($idSite, string $period, string $date, ?string $segment = null, bool $expanded = false, bool $flat = false)
     {
         Piwik::checkUserHasViewAccess($idSite);
 
-        $dataTable = Archive::createDataTableFromArchive(Archiver::AIS_RECORD_NAME, $idSite, $period, $date, $segment, $expanded, $flat);
-
-        $dataTable->filter(GroupDifferentSocialWritings::class);
+        $dataTable = Archive::createDataTableFromArchive(Archiver::AI_ASSISTANTS_RECORD_NAME, $idSite, $period, $date, $segment, $expanded, $flat);
 
         $dataTable->filter('ColumnCallbackAddMetadata', [
             'label', 'url', function ($name) {
-                return Social::getInstance()->getMainUrlFromName($name);
+                return AIAssistant::getInstance()->getMainUrlFromName($name);
             },
         ]);
 
-        $dataTable = $this->completeAITablesWithOldReports($dataTable, $idSite, $period, $date, $segment, $expanded, $flat);
+        $dataTable = $this->completeAIAssistantTablesWithOldReports($dataTable, $idSite, $period, $date, $segment, $expanded, $flat);
 
         $dataTable->filter('MetadataCallbackAddMetadata', [
             'url',
             'logo',
             function ($url) {
-                return Social::getInstance()->getLogoFromUrl($url);
+                return AIAssistant::getInstance()->getLogoFromUrl($url);
             },
         ]);
 
@@ -525,12 +525,12 @@ class API extends \Piwik\Plugin\API
         });
     }
 
-    private function completeAITablesWithOldReports($dataTable, $idSite, $period, $date, $segment, $expanded, $flat)
+    private function completeAIAssistantTablesWithOldReports($dataTable, $idSite, $period, $date, $segment, $expanded, $flat)
     {
         return $this->combineDataTables($dataTable, function () use ($idSite, $period, $date, $segment, $expanded, $flat) {
             $dataTableFiltered = Archive::createDataTableFromArchive(Archiver::WEBSITES_RECORD_NAME, $idSite, $period, $date, $segment, $expanded, false);
 
-            $this->filterWebsitesForAIs($dataTableFiltered, $idSite, $period, $date, $segment, $expanded, $flat);
+            $this->filterWebsitesForAIAssistants($dataTableFiltered, $idSite, $period, $date, $segment, $expanded, $flat);
 
             return $dataTableFiltered;
         });
@@ -598,29 +598,29 @@ class API extends \Piwik\Plugin\API
     /**
      * @param DataTable $dataTable
      */
-    protected function filterWebsitesForAIs($dataTable, $idSite, $period, $date, $segment, $expanded, $flat)
+    protected function filterWebsitesForAIAssistants($dataTable, $idSite, $period, $date, $segment, $expanded, $flat)
     {
         $dataTable->filter('ColumnCallbackDeleteRow', [
             'label', function ($url) {
-                return !AI::getInstance()->isAIUrl($url);
+                return !AIAssistant::getInstance()->isAIAssistantUrl($url);
             },
         ]);
         $dataTable->filter('ColumnCallbackAddMetadata', [
             'label', 'url', function ($url) {
-                return AI::getInstance()->getMainUrl($url);
+                return AIAssistant::getInstance()->getMainUrl($url);
             },
         ]);
         $dataTable->filter('GroupBy', [
             'label', function ($url) {
-                return AI::getInstance()->getAIFromDomain($url);
+                return AIAssistant::getInstance()->getAIAssistantFromDomain($url);
             },
         ]);
 
-        $this->setSocialIdSubtables($dataTable);
+        $this->setAIAssistantIdSubtables($dataTable);
         $this->removeSubtableMetadata($dataTable);
 
         if ($flat) {
-            $this->buildExpandedTableForFlattenGetAIs($idSite, $period, $date, $segment, $expanded, $dataTable);
+            $this->buildExpandedTableForFlattenGetAIAssistants($idSite, $period, $date, $segment, $expanded, $dataTable);
         }
     }
 
@@ -686,11 +686,11 @@ class API extends \Piwik\Plugin\API
      *                              If false, no filtering is done and every social URL is returned.
      * @return DataTable
      */
-    public function getUrlsForAI($idSite, $period, $date, $segment = false, $idSubtable = false)
+    public function getUrlsForAIAssistant($idSite, $period, $date, $segment = false, $idSubtable = false)
     {
         Piwik::checkUserHasViewAccess($idSite);
 
-        $dataTable = $this->getDataTable(Archiver::AIS_RECORD_NAME, $idSite, $period, $date, $segment, $expanded = true, $idSubtable);
+        $dataTable = $this->getDataTable(Archiver::AI_ASSISTANTS_RECORD_NAME, $idSite, $period, $date, $segment, $expanded = true, $idSubtable);
 
         if (!$idSubtable) {
             $dataTable = $dataTable->mergeSubtables();
@@ -699,16 +699,16 @@ class API extends \Piwik\Plugin\API
         $dataTable = $this->combineDataTables($dataTable, function () use ($idSite, $period, $date, $segment, $idSubtable) {
             $dataTableFiltered = $this->getDataTable(Archiver::WEBSITES_RECORD_NAME, $idSite, $period, $date, $segment, $expanded = true);
 
-            $AIs = array_values(AI::getInstance()->getDefinitions());
-            $social = isset($AIs[$idSubtable - 1]) ? $AIs[$idSubtable - 1] : false;
+            $AIs = array_values(AIAssistant::getInstance()->getDefinitions());
+            $aiAssistant = isset($AIs[$idSubtable - 1]) ? $AIs[$idSubtable - 1] : false;
 
             // filter out everything but social network indicated by $idSubtable
             $dataTableFiltered->filter(
                 'ColumnCallbackDeleteRow',
                 [
                     'label',
-                    function ($url) use ($social) {
-                        return !AI::getInstance()->isAIUrl($url, $social);
+                    function ($url) use ($aiAssistant) {
+                        return !AIAssistant::getInstance()->isAIAssistantUrl($url, $aiAssistant);
                     },
                 ]
             );
@@ -717,7 +717,7 @@ class API extends \Piwik\Plugin\API
         });
 
         $dataTable->filter('AddSegmentByLabel', ['referrerUrl']);
-        $dataTable->filter('Piwik\Plugins\Referrers\DataTable\Filter\UrlsForAI', [true]);
+        $dataTable->filter('Piwik\Plugins\Referrers\DataTable\Filter\UrlsForAIAssistant', [true]);
         $dataTable->queueFilter('ReplaceColumnNames');
         return $dataTable;
     }
@@ -745,6 +745,11 @@ class API extends \Piwik\Plugin\API
     public function getNumberOfDistinctWebsites($idSite, $period, $date, $segment = false)
     {
         return $this->getNumeric(Archiver::METRIC_DISTINCT_WEBSITE_RECORD_NAME, $idSite, $period, $date, $segment);
+    }
+
+    public function getNumberOfDistinctAIAssistants($idSite, $period, $date, $segment = false)
+    {
+        return $this->getNumeric(Archiver::METRIC_DISTINCT_AI_ASSISTANT_RECORD_NAME, $idSite, $period, $date, $segment);
     }
 
     public function getNumberOfDistinctWebsitesUrls($idSite, $period, $date, $segment = false)
@@ -798,6 +803,36 @@ class API extends \Piwik\Plugin\API
                 $i = 1; // start at one because idSubtable=0 is equivalent to idSubtable=false
                 foreach (Social::getInstance()->getDefinitions() as $name) {
                     if ($name == $socialName) {
+                        $row->setNonLoadedSubtableId($i);
+                        break;
+                    }
+
+                    ++$i;
+                }
+            }
+        }
+    }
+
+    /**
+     * Sets the subtable IDs for the DataTable returned by getAIAssistant.
+     *
+     * The IDs are int indexes into the array in of defined socials.
+     *
+     * @param DataTable $dataTable
+     */
+    private function setAIAssistantIdSubtables($dataTable)
+    {
+        if ($dataTable instanceof DataTable\Map) {
+            foreach ($dataTable->getDataTables() as $childTable) {
+                $this->setSocialIdSubtables($childTable);
+            }
+        } else {
+            foreach ($dataTable->getRows() as $row) {
+                $aiAssistantName = $row->getColumn('label');
+
+                $i = 1; // start at one because idSubtable=0 is equivalent to idSubtable=false
+                foreach (AIAssistant::getInstance()->getDefinitions() as $name) {
+                    if ($name == $aiAssistantName) {
                         $row->setNonLoadedSubtableId($i);
                         break;
                     }
@@ -891,12 +926,12 @@ class API extends \Piwik\Plugin\API
      * @param bool $expanded
      * @param DataTable $dataTable
      */
-    private function buildExpandedTableForFlattenGetAIs($idSite, $period, $date, $segment, $expanded, $dataTable)
+    private function buildExpandedTableForFlattenGetAIAssistants($idSite, $period, $date, $segment, $expanded, $dataTable)
     {
         $urlsTable = Archive::createDataTableFromArchive(Archiver::WEBSITES_RECORD_NAME, $idSite, $period, $date, $segment, $expanded, $flat = true);
         $urlsTable->filter('ColumnCallbackDeleteRow', [
             'label', function ($url) {
-                return !AI::getInstance()->isAIUrl($url);
+                return !AIAssistant::getInstance()->isAIAssistantUrl($url);
             },
         ]);
         $urlsTable = $urlsTable->mergeSubtables();
@@ -919,14 +954,14 @@ class API extends \Piwik\Plugin\API
                 $rows = $urlsTables[$label]->getRows();
                 foreach ($rows as $id => $urlsTableRow) {
                     $url = $urlsTableRow->getColumn('label');
-                    if (Social::getInstance()->isSocialUrl($url, $social)) {
+                    if (AIAssistant::getInstance()->isAIAssistantUrl($url, $social)) {
                         $newTable->addRow($urlsTableRow);
                         $urlsTables[$label]->deleteRow($id);
                     }
                 }
 
                 if ($newTable->getRowsCount()) {
-                    $newTable->filter('Piwik\Plugins\Referrers\DataTable\Filter\UrlsForAI', [$expanded]);
+                    $newTable->filter('Piwik\Plugins\Referrers\DataTable\Filter\UrlsForAIAssistant', [$expanded]);
                     $row->setSubtable($newTable);
                 }
             }
@@ -942,10 +977,10 @@ class API extends \Piwik\Plugin\API
             $nameToColumnId = array(
                 Common::REFERRER_TYPE_SEARCH_ENGINE => 'Referrers_visitorsFromSearchEngines',
                 Common::REFERRER_TYPE_SOCIAL_NETWORK => 'Referrers_visitorsFromSocialNetworks',
-                Common::REFERRER_TYPE_AI => 'Referrers_visitorsFromAIs',
+                Common::REFERRER_TYPE_AI_ASSISTANT => 'Referrers_visitorsFromAIAssistants',
                 Common::REFERRER_TYPE_DIRECT_ENTRY => 'Referrers_visitorsFromDirectEntry',
-                Common::REFERRER_TYPE_WEBSITE => 'Referrers_visitorsFromWebsites',
-                Common::REFERRER_TYPE_CAMPAIGN => 'Referrers_visitorsFromCampaigns',
+                Common::REFERRER_TYPE_WEBSITE      => 'Referrers_visitorsFromWebsites',
+                Common::REFERRER_TYPE_CAMPAIGN     => 'Referrers_visitorsFromCampaigns',
             );
 
             $newRow = array_fill_keys(array_values($nameToColumnId), 0);

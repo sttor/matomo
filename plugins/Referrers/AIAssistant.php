@@ -20,12 +20,12 @@ use Piwik\Singleton;
 /**
  * Contains methods to access search engine definition data.
  */
-class AI extends Singleton
+class AIAssistant extends Singleton
 {
-    public const OPTION_STORAGE_NAME = 'AIDefinitions';
+    public const OPTION_STORAGE_NAME = 'AIAssistantDefinitions';
 
     /** @var string location of definition file (relative to PIWIK_INCLUDE_PATH) */
-    public const DEFINITION_FILE = '/vendor/matomo/searchengine-and-social-list/AI.yml';
+    public const DEFINITION_FILE = '/vendor/matomo/searchengine-and-social-list/AIAssistants.yml';
 
     protected $definitionList = null;
 
@@ -37,7 +37,7 @@ class AI extends Singleton
     public function getDefinitions()
     {
         $cache = Cache::getEagerCache();
-        $cacheId = 'AI-' . self::OPTION_STORAGE_NAME;
+        $cacheId = 'AIAssistant-' . self::OPTION_STORAGE_NAME;
 
         if ($cache->contains($cacheId)) {
             $list = $cache->fetch($cacheId);
@@ -61,7 +61,7 @@ class AI extends Singleton
             }
         }
 
-        Piwik::postEvent('Referrer.addAIUrls', array(&$this->definitionList));
+        Piwik::postEvent('Referrer.addAIAssistantUrls', array(&$this->definitionList));
 
         return $this->definitionList;
     }
@@ -123,16 +123,16 @@ class AI extends Singleton
     }
 
     /**
-     * Returns true if a URL belongs to an AI, false if otherwise.
+     * Returns true if a URL belongs to an AI Assistant, false if otherwise.
      *
      * @param string $url The URL to check.
-     * @param string|bool $aiName The name of the AI to check for, or false to check for any.
+     * @param string|bool $aiAssistantName The name of the AI Assistant to check for, or false to check for any.
      * @return bool
      */
-    public function isAIUrl($url, $aiName = false)
+    public function isAIAssistantUrl($url, $aiAssistantName = false)
     {
         foreach ($this->getDefinitions() as $domain => $name) {
-            if (preg_match('/(^|[\.\/])' . $domain . '([\.\/]|$)/', $url) && ($aiName === false || $name == $aiName)) {
+            if (preg_match('/(^|[\.\/])' . $domain . '([\.\/]|$)/', $url) && ($aiAssistantName === false || $name == $aiAssistantName)) {
                 return true;
             }
         }
@@ -142,12 +142,12 @@ class AI extends Singleton
 
 
     /**
-     * Gets AI name from URL.
+     * Gets AI Assistant name from URL.
      *
      * @param string $url
      * @return string
      */
-    public function getAIFromDomain($url)
+    public function getAIAssistantFromDomain($url)
     {
         foreach ($this->getDefinitions() as $domain => $name) {
             if (preg_match('/(^|[\.\/])' . $domain . '([\.\/]|$)/', $url)) {
@@ -159,7 +159,7 @@ class AI extends Singleton
     }
 
     /**
-     * Returns the main url of the AI the given url matches
+     * Returns the main url of the AI Assistant the given url matches
      *
      * @param string  $url
      *
@@ -167,7 +167,7 @@ class AI extends Singleton
      */
     public function getMainUrl($url)
     {
-        $ai  = $this->getAIFromDomain($url);
+        $ai  = $this->getAIAssistantFromDomain($url);
         foreach ($this->getDefinitions() as $domain => $name) {
             if ($name == $ai) {
                 return $domain;
@@ -177,16 +177,16 @@ class AI extends Singleton
     }
 
     /**
-     * Returns the main url of the given AI
+     * Returns the main url of the given AI Assistant
      *
-     * @param string  $ai
+     * @param string  $aiAssistant
      *
      * @return string
      */
-    public function getMainUrlFromName($ai)
+    public function getMainUrlFromName($aiAssistant)
     {
         foreach ($this->getDefinitions() as $domain => $name) {
-            if ($name == $ai) {
+            if ($name == $aiAssistant) {
                 return $domain;
             }
         }
@@ -199,14 +199,14 @@ class AI extends Singleton
      *
      * @param string $domain
      * @return string path
-     * @see plugins/Morpheus/icons/dist/ais/
+     * @see plugins/Morpheus/icons/dist/aiAssistants/
      */
     public function getLogoFromUrl($domain)
     {
-        $ai = $this->getAIFromDomain($domain);
+        $ai = $this->getAIAssistantFromDomain($domain);
         $ais = $this->getDefinitions();
 
-        $filePattern = 'plugins/Morpheus/icons/dist/ai/%s.png';
+        $filePattern = 'plugins/Morpheus/icons/dist/aiAssistants/%s.png';
 
         $aiDomains = array_keys($ais, $ai);
         foreach ($aiDomains as $domain) {

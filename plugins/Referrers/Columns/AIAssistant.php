@@ -11,8 +11,8 @@ namespace Piwik\Plugins\Referrers\Columns;
 
 use Piwik\Columns\Dimension;
 
-class AI extends Dimension
+class AIAssistant extends Dimension
 {
     protected $type = self::TYPE_TEXT;
-    protected $nameSingular = 'Referrers_ColumnAI';
+    protected $nameSingular = 'Referrers_ColumnAIAssistant';
 }

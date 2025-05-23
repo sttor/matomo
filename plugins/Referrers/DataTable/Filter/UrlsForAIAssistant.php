@@ -12,7 +12,7 @@ namespace Piwik\Plugins\Referrers\DataTable\Filter;
 use Piwik\DataTable\BaseFilter;
 use Piwik\DataTable;
 
-class UrlsForAI extends BaseFilter
+class UrlsForAIAssistant extends BaseFilter
 {
     /**
      * @param DataTable $table
